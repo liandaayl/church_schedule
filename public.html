@@ -13,7 +13,7 @@
 <body>
     <div class="public-page">
         <header class="public-header">
-            <img src="assets/logo.png" alt="Logo BKPN" style="height:48px; margin-bottom:8px;"/>
+            <img src="assets/logo.png" alt="Logo BKPN" style="height:48px; margin-bottom:8px;" />
             <h1>Jadwal Pelayanan</h1>
             <p id="publicChurchName">Jemaat BKPN Botohilitano</p>
         </header>
@@ -45,7 +45,8 @@
                 <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
                     <div class="entries-control" style="font-size:13px; color:var(--text-light);">
                         <label>Tampilkan
-                            <select id="publicEntriesSelect" class="form-select form-select-sm" style="display:inline-block; width:auto; margin:0 4px; padding:4px 26px 4px 10px; font-size:13px;">
+                            <select id="publicEntriesSelect" class="form-select form-select-sm"
+                                style="display:inline-block; width:auto; margin:0 4px; padding:4px 26px 4px 10px; font-size:13px;">
                                 <option value="5">5</option>
                                 <option value="10" selected>10</option>
                                 <option value="20">20</option>
@@ -95,27 +96,27 @@
                 </div>
             </div>
 
-                <div id="publicEmptyState" class="empty-state hidden">
-                    <span class="material-icons-outlined">event_busy</span>
-                    <h3>Belum Ada Jadwal</h3>
-                    <p>Jadwal pelayanan untuk periode ini belum tersedia.</p>
-                </div>
+            <div id="publicEmptyState" class="empty-state hidden">
+                <span class="material-icons-outlined">event_busy</span>
+                <h3>Belum Ada Jadwal</h3>
+                <p>Jadwal pelayanan untuk periode ini belum tersedia.</p>
             </div>
-
-            <footer class="public-footer">
-                <p>ChurchSched — Sistem Penjadwalan Pelayanan Gereja</p>
-                <p style="margin-top:8px;">
-                    <a href="index.html" style="color:var(--text-lighter); text-decoration:none;">
-                        <span class="material-icons-outlined" style="font-size:14px; vertical-align:middle;">lock</span>
-                        Admin Login
-                    </a>
-                </p>
-            </footer>
         </div>
 
-        <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-        <script src="js/config.js"></script>
-        <script src="js/public.js"></script>
+        <footer class="public-footer">
+            <p>ChurchSched — Sistem Penjadwalan Pelayanan Gereja</p>
+            <p style="margin-top:8px;">
+                <a href="index.html" style="color:var(--text-lighter); text-decoration:none;">
+                    <span class="material-icons-outlined" style="font-size:14px; vertical-align:middle;">lock</span>
+                    Admin Login
+                </a>
+            </p>
+        </footer>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="js/config.js"></script>
+    <script src="js/public.js"></script>
 </body>
 
 </html>

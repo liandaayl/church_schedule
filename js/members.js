@@ -74,10 +74,10 @@ function renderMembersTable() {
             '<td>' + (m.can_kolektan ? '<span class="text-success">✓</span>' : '<span class="text-muted">-</span>') + '</td>' +
             '<td>' + (m.can_singer ? '<span class="text-success">✓</span>' : '<span class="text-muted">-</span>') + '</td>' +
             '<td><div class="table-actions">' +
-                '<button class="btn btn-sm btn-icon btn-secondary" onclick="editMember(\'' + m.id + '\')" title="Edit">' +
-                    '<span class="material-icons-outlined" style="font-size:16px;">edit</span></button>' +
-                '<button class="btn btn-sm btn-icon btn-secondary" onclick="deleteMember(\'' + m.id + '\')" title="Hapus">' +
-                    '<span class="material-icons-outlined" style="font-size:16px;color:var(--danger);">delete</span></button>' +
+            '<button class="btn btn-sm btn-icon btn-secondary" onclick="editMember(\'' + m.id + '\')" title="Edit">' +
+            '<span class="material-icons-outlined" style="font-size:16px;">edit</span></button>' +
+            '<button class="btn btn-sm btn-icon btn-secondary" onclick="deleteMember(\'' + m.id + '\')" title="Hapus">' +
+            '<span class="material-icons-outlined" style="font-size:16px;color:var(--danger);">delete</span></button>' +
             '</div></td>' +
             '</tr>';
     }).join('');

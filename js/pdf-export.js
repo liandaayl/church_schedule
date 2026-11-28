@@ -137,8 +137,8 @@ function formatDateForPDF(dateStr) {
         month = d.getMonth();
         day = d.getDate();
     }
-    var months = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
-    var days = ['Minggu','Senin','Selasa','Rabu','Kamis','Jumat','Sabtu'];
+    var months = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+    var days = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
     var dayName = days[new Date(year, month, day).getDay()];
     return dayName + ', ' + day + ' ' + months[month] + ' ' + year;
 }

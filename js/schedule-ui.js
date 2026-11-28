@@ -210,9 +210,9 @@ function renderScheduleTable(grouped) {
             '<td class="schedule-cell">' + singerHtml + '</td>' +
             '<td class="schedule-cell">' + kolektanHtml + '</td>' +
             '<td class="text-center" style="white-space:nowrap;">' +
-                '<button type="button" class="btn btn-secondary btn-sm" onclick="openDateEditModal(\'' + row.service_date + '\')" title="Edit seluruh penugasan pada tanggal ini" style="padding:5px 12px; font-size:12px; display:inline-flex; align-items:center; gap:4px;">' +
-                    '<span class="material-icons-outlined" style="font-size:15px;">edit</span> Edit' +
-                '</button>' +
+            '<button type="button" class="btn btn-secondary btn-sm" onclick="openDateEditModal(\'' + row.service_date + '\')" title="Edit seluruh penugasan pada tanggal ini" style="padding:5px 12px; font-size:12px; display:inline-flex; align-items:center; gap:4px;">' +
+            '<span class="material-icons-outlined" style="font-size:15px;">edit</span> Edit' +
+            '</button>' +
             '</td>' +
             '</tr>';
     }).join('');
@@ -292,18 +292,18 @@ async function openRoleEditModal(date, role) {
             const slotNum = roleAssignments.length > 1 ? ' ' + (idx + 1) : '';
             html += '<div class="edit-slot-group">' +
                 '<label class="form-label">' +
-                    '<span>' + role + slotNum + '</span>' +
-                    '<span class="prev-info">Saat ini: ' + (curMember.gender === 'L' ? '♂ ' : '♀ ') + escapeHtml(curMember.name || '-') + '</span>' +
+                '<span>' + role + slotNum + '</span>' +
+                '<span class="prev-info">Saat ini: ' + (curMember.gender === 'L' ? '♂ ' : '♀ ') + escapeHtml(curMember.name || '-') + '</span>' +
                 '</label>' +
                 '<select class="form-select edit-slot-select" data-assignment-id="' + a.id + '" data-original-member-id="' + a.member_id + '">' +
-                    '<option value="">— Pilih Anggota —</option>' +
-                    eligible.map(m => {
-                        const g = m.gender === 'L' ? '♂' : '♀';
-                        const selected = m.id === a.member_id ? ' selected' : '';
-                        return '<option value="' + m.id + '"' + selected + '>' + g + ' ' + escapeHtml(m.name) + '</option>';
-                    }).join('') +
+                '<option value="">— Pilih Anggota —</option>' +
+                eligible.map(m => {
+                    const g = m.gender === 'L' ? '♂' : '♀';
+                    const selected = m.id === a.member_id ? ' selected' : '';
+                    return '<option value="' + m.id + '"' + selected + '>' + g + ' ' + escapeHtml(m.name) + '</option>';
+                }).join('') +
                 '</select>' +
-            '</div>';
+                '</div>';
         });
 
         slotsContainer.innerHTML = html;
@@ -365,18 +365,18 @@ async function openDateEditModal(date) {
                 const slotLabel = roleAssignments.length > 1 ? role + ' ' + (idx + 1) : role;
                 html += '<div class="edit-slot-group">' +
                     '<label class="form-label">' +
-                        '<span>' + slotLabel + '</span>' +
-                        '<span class="prev-info">Saat ini: ' + (curMember.gender === 'L' ? '♂ ' : '♀ ') + escapeHtml(curMember.name || '-') + '</span>' +
+                    '<span>' + slotLabel + '</span>' +
+                    '<span class="prev-info">Saat ini: ' + (curMember.gender === 'L' ? '♂ ' : '♀ ') + escapeHtml(curMember.name || '-') + '</span>' +
                     '</label>' +
                     '<select class="form-select edit-slot-select" data-assignment-id="' + a.id + '" data-original-member-id="' + a.member_id + '">' +
-                        '<option value="">— Pilih Anggota —</option>' +
-                        eligible.map(m => {
-                            const g = m.gender === 'L' ? '♂' : '♀';
-                            const selected = m.id === a.member_id ? ' selected' : '';
-                            return '<option value="' + m.id + '"' + selected + '>' + g + ' ' + escapeHtml(m.name) + '</option>';
-                        }).join('') +
+                    '<option value="">— Pilih Anggota —</option>' +
+                    eligible.map(m => {
+                        const g = m.gender === 'L' ? '♂' : '♀';
+                        const selected = m.id === a.member_id ? ' selected' : '';
+                        return '<option value="' + m.id + '"' + selected + '>' + g + ' ' + escapeHtml(m.name) + '</option>';
+                    }).join('') +
                     '</select>' +
-                '</div>';
+                    '</div>';
             });
         });
 

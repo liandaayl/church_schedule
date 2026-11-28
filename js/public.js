@@ -273,27 +273,27 @@ function renderPublicCurrentPage() {
             const liturgosStr = row.Liturgos.length > 0 ? row.Liturgos.map(escapePublicHtml).join(', ') : '-';
             return '<div class="public-card">' +
                 '<div class="public-card-header">' +
-                    '<div class="public-card-date">' +
-                        '<span class="material-icons-outlined" style="font-size:16px; color:var(--primary);">event</span>' +
-                        '<span>' + formatPublicDate(row.service_date) + '</span>' +
-                    '</div>' +
-                    '<span class="public-card-badge">#' + globalIndex + '</span>' +
+                '<div class="public-card-date">' +
+                '<span class="material-icons-outlined" style="font-size:16px; color:var(--primary);">event</span>' +
+                '<span>' + formatPublicDate(row.service_date) + '</span>' +
+                '</div>' +
+                '<span class="public-card-badge">#' + globalIndex + '</span>' +
                 '</div>' +
                 '<div class="public-card-body">' +
-                    '<div class="public-role-group">' +
-                        '<div class="role-badge role-liturgos">Liturgos</div>' +
-                        '<div class="role-person">' + liturgosStr + '</div>' +
-                    '</div>' +
-                    '<div class="public-role-group">' +
-                        '<div class="role-badge role-singer">Singer (' + row.Singer.length + ')</div>' +
-                        '<div class="role-person-list">' + renderNumberedCell(row.Singer) + '</div>' +
-                    '</div>' +
-                    '<div class="public-role-group">' +
-                        '<div class="role-badge role-kolektan">Kolektan (' + row.Kolektan.length + ')</div>' +
-                        '<div class="role-person-list">' + renderNumberedCell(row.Kolektan) + '</div>' +
-                    '</div>' +
+                '<div class="public-role-group">' +
+                '<div class="role-badge role-liturgos">Liturgos</div>' +
+                '<div class="role-person">' + liturgosStr + '</div>' +
                 '</div>' +
-            '</div>';
+                '<div class="public-role-group">' +
+                '<div class="role-badge role-singer">Singer (' + row.Singer.length + ')</div>' +
+                '<div class="role-person-list">' + renderNumberedCell(row.Singer) + '</div>' +
+                '</div>' +
+                '<div class="public-role-group">' +
+                '<div class="role-badge role-kolektan">Kolektan (' + row.Kolektan.length + ')</div>' +
+                '<div class="role-person-list">' + renderNumberedCell(row.Kolektan) + '</div>' +
+                '</div>' +
+                '</div>' +
+                '</div>';
         }).join('');
     }
 

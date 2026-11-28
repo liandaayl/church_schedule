@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="id">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -8,6 +9,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <link href="https://fonts.googleapis.com/icon?family=Material+Icons+Outlined" rel="stylesheet">
 </head>
+
 <body>
     <div class="app-container">
         <aside class="sidebar" id="sidebar">
@@ -64,7 +66,8 @@
                         <div class="btn-group">
                             <div class="search-box">
                                 <span class="material-icons-outlined">search</span>
-                                <input type="text" id="searchInput" class="form-input" placeholder="Cari nama..." style="width:200px;">
+                                <input type="text" id="searchInput" class="form-input" placeholder="Cari nama..."
+                                    style="width:200px;">
                             </div>
                             <button class="btn btn-secondary" id="importExcelBtn">
                                 <span class="material-icons-outlined">upload_file</span>
@@ -77,10 +80,12 @@
                         </div>
                     </div>
 
-                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; flex-wrap:wrap; gap:8px;">
+                    <div
+                        style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; flex-wrap:wrap; gap:8px;">
                         <div class="entries-control">
                             <label>Tampilkan
-                                <select id="entriesSelect" class="form-select form-select-sm" style="display:inline-block; width:auto; margin:0 4px;">
+                                <select id="entriesSelect" class="form-select form-select-sm"
+                                    style="display:inline-block; width:auto; margin:0 4px;">
                                     <option value="10">10</option>
                                     <option value="25">25</option>
                                     <option value="50">50</option>
@@ -105,10 +110,12 @@
                                 </tr>
                             </thead>
                             <tbody id="membersTableBody">
-                                <tr><td colspan="7" class="text-center text-muted" style="padding:32px;">
-                                    <div class="spinner" style="margin:0 auto 12px;"></div>
-                                    Memuat data...
-                                </td></tr>
+                                <tr>
+                                    <td colspan="7" class="text-center text-muted" style="padding:32px;">
+                                        <div class="spinner" style="margin:0 auto 12px;"></div>
+                                        Memuat data...
+                                    </td>
+                                </tr>
                             </tbody>
                         </table>
                     </div>
@@ -135,7 +142,8 @@
                     <input type="hidden" id="memberId">
                     <div class="form-group">
                         <label class="form-label" for="memberName">Nama Lengkap</label>
-                        <input type="text" id="memberName" class="form-input" placeholder="Masukkan nama lengkap" required>
+                        <input type="text" id="memberName" class="form-input" placeholder="Masukkan nama lengkap"
+                            required>
                     </div>
                     <div class="form-group">
                         <label class="form-label" for="memberGender">Gender</label>
@@ -243,5 +251,5 @@
         });
     </script>
 </body>
-</html>
 
+</html>
