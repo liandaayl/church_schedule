@@ -77,6 +77,20 @@
                         </div>
                     </div>
 
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; flex-wrap:wrap; gap:8px;">
+                        <div class="entries-control">
+                            <label>Tampilkan
+                                <select id="entriesSelect" class="form-select form-select-sm" style="display:inline-block; width:auto; margin:0 4px;">
+                                    <option value="10">10</option>
+                                    <option value="25">25</option>
+                                    <option value="50">50</option>
+                                    <option value="all">Semua</option>
+                                </select>
+                                data
+                            </label>
+                        </div>
+                    </div>
+
                     <div class="table-container">
                         <table class="data-table">
                             <thead>
@@ -87,7 +101,6 @@
                                     <th>Liturgos</th>
                                     <th>Kolektan</th>
                                     <th>Singer</th>
-                                    <th>Pasangan</th>
                                     <th>Aksi</th>
                                 </tr>
                             </thead>
@@ -98,6 +111,11 @@
                                 </td></tr>
                             </tbody>
                         </table>
+                    </div>
+
+                    <div class="pagination-container" id="paginationContainer">
+                        <div class="pagination-info" id="paginationInfo">Memuat...</div>
+                        <div class="pagination-buttons" id="paginationButtons"></div>
                     </div>
                 </div>
             </div>
@@ -143,13 +161,6 @@
                             </label>
                         </div>
                     </div>
-                    <div class="form-group">
-                        <label class="form-label" for="memberPartner">Pasangan (Opsional)</label>
-                        <select id="memberPartner" class="form-select">
-                            <option value="">— Tidak ada / Belum dipilih —</option>
-                        </select>
-                        <div class="text-xs text-muted" style="margin-top:4px;">Sistem akan mengusahakan pasangan tidak bertugas pada tanggal yang sama.</div>
-                    </div>
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-secondary btn-cancel-member">Batal</button>
@@ -175,7 +186,7 @@
                     <span class="material-icons-outlined">info</span>
                     <div>
                         <strong>Format kolom Excel yang diharapkan:</strong><br>
-                        Nama, Gender (L/P), Liturgos (1/0), Kolektan (1/0), Singer (1/0), Pasangan (Nama Pasangan, opsional)
+                        Nama, Gender (L/P), Liturgos (1/0), Kolektan (1/0), Singer (1/0)
                     </div>
                 </div>
                 <div class="form-group">

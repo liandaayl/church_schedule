@@ -84,7 +84,7 @@
 
                 <div class="card hidden" id="scheduleInfo">
                     <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
-                        <div style="display:flex; align-items:center; gap:12px;">
+                        <div style="display:flex; align-items:center; gap:12px; flex-wrap:wrap;">
                             <span style="font-size:16px; font-weight:600;" id="schedulePeriodLabel"></span>
                             <span id="scheduleStatusBadge" class="badge badge-warning">Draft</span>
                         </div>
@@ -115,58 +115,42 @@
                                     <th>Liturgos</th>
                                     <th>Singer</th>
                                     <th>Kolektan</th>
+                                    <th style="width:75px; text-align:center;">Aksi</th>
                                 </tr>
                             </thead>
                             <tbody id="scheduleTableBody">
-                                <tr><td colspan="5" class="text-center text-muted" style="padding:32px;">Pilih periode lalu klik "Muat Jadwal"</td></tr>
+                                <tr><td colspan="6" class="text-center text-muted" style="padding:32px;">Pilih periode lalu klik "Muat Jadwal"</td></tr>
                             </tbody>
                         </table>
                     </div>
-                </div>
-
-                <div class="card hidden" id="validationPanel">
-                    <div class="card-header">
-                        <h2 class="card-title">✅ Validasi Jadwal</h2>
-                    </div>
-                    <div id="validationList"></div>
                 </div>
             </div>
         </main>
     </div>
 
     <div class="modal-overlay" id="editModal">
-        <div class="modal" style="max-width:460px;">
+        <div class="modal" style="max-width:520px; width:95%;">
             <div class="modal-header">
-                <h3>Edit Penugasan</h3>
+                <div>
+                    <h3 id="editModalTitle">Edit Petugas Pelayanan</h3>
+                    <div id="editModalSubtitle" style="font-size:12px; color:var(--text-light); margin-top:2px;"></div>
+                </div>
                 <button class="modal-close btn-cancel-edit">
                     <span class="material-icons-outlined">close</span>
                 </button>
             </div>
             <div class="modal-body">
-                <div class="form-group">
-                    <label class="form-label">Tanggal</label>
-                    <p id="editDate" class="font-bold"></p>
-                </div>
-                <div class="form-group">
-                    <label class="form-label">Posisi</label>
-                    <p id="editRole" class="font-bold"></p>
-                </div>
-                <div class="form-group">
-                    <label class="form-label">Anggota Saat Ini</label>
-                    <p id="editCurrentMember" class="font-bold"></p>
-                </div>
-                <div class="form-group">
-                    <label class="form-label" for="editNewMember">Ganti Dengan</label>
-                    <select id="editNewMember" class="form-select">
-                        <option value="">— Pilih anggota —</option>
-                    </select>
+                <div id="editModalAlert" class="alert alert-warning hidden" style="margin-bottom:12px; font-size:13px;"></div>
+                <div id="editModalRuleHint" class="text-xs text-muted" style="margin-bottom:12px; background:#eff6ff; color:#1e40af; padding:8px 12px; border-radius:6px; border:1px solid #bfdbfe;"></div>
+                <div id="editSlotsContainer">
+                    <!-- Dynamic slots injected by schedule-ui.js -->
                 </div>
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-secondary btn-cancel-edit">Batal</button>
                 <button type="button" class="btn btn-primary" id="saveEditBtn">
                     <span class="material-icons-outlined">save</span>
-                    Simpan
+                    Simpan Perubahan
                 </button>
             </div>
         </div>

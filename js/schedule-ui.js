@@ -61,6 +61,20 @@ function setupViewEvents() {
         deleteBtn.addEventListener('click', handleDeleteSchedule);
     }
 
+    const valBtn = document.getElementById('validationStatusBtn');
+    const valDropdown = document.getElementById('validationDropdown');
+    if (valBtn && valDropdown) {
+        valBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            valDropdown.classList.toggle('show');
+        });
+        document.addEventListener('click', (e) => {
+            if (!valBtn.contains(e.target) && !valDropdown.contains(e.target)) {
+                valDropdown.classList.remove('show');
+            }
+        });
+    }
+
     const saveEditBtn = document.getElementById('saveEditBtn');
     if (saveEditBtn) {
         saveEditBtn.addEventListener('click', saveAssignmentEdit);
@@ -87,7 +101,7 @@ async function loadSchedule(year, semester) {
     const validationPanel = document.getElementById('validationPanel');
 
     if (tableContainer) tableContainer.classList.remove('hidden');
-    if (tbody) tbody.innerHTML = '<tr><td colspan="5" class="text-center" style="padding:32px;"><div class="spinner" style="margin:0 auto;"></div></td></tr>';
+    if (tbody) tbody.innerHTML = '<tr><td colspan="6" class="text-center" style="padding:32px;"><div class="spinner" style="margin:0 auto;"></div></td></tr>';
 
     try {
         const { data: schedule, error: sErr } = await supabaseClient
@@ -98,9 +112,8 @@ async function loadSchedule(year, semester) {
             .maybeSingle();
 
         if (sErr || !schedule) {
-            if (tbody) tbody.innerHTML = '<tr><td colspan="5" class="text-center text-muted" style="padding:32px;">Belum ada jadwal untuk periode ini. <a href="schedule.html">Buat jadwal baru →</a></td></tr>';
+            if (tbody) tbody.innerHTML = '<tr><td colspan="6" class="text-center text-muted" style="padding:32px;">Belum ada jadwal untuk periode ini. <a href="schedule.html">Buat jadwal baru →</a></td></tr>';
             if (infoEl) infoEl.classList.add('hidden');
-            if (validationPanel) validationPanel.classList.add('hidden');
             currentSchedule = null;
             return;
         }
@@ -123,7 +136,7 @@ async function loadSchedule(year, semester) {
 
     } catch (err) {
         console.error('Load schedule error:', err);
-        if (tbody) tbody.innerHTML = '<tr><td colspan="5" class="text-center text-danger">Gagal memuat jadwal: ' + err.message + '</td></tr>';
+        if (tbody) tbody.innerHTML = '<tr><td colspan="6" class="text-center text-danger">Gagal memuat jadwal: ' + err.message + '</td></tr>';
     }
 }
 
@@ -181,64 +194,79 @@ function renderScheduleTable(grouped) {
     if (!tbody) return;
 
     if (grouped.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="5" class="text-center text-muted" style="padding:32px;">Tidak ada data penugasan</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="6" class="text-center text-muted" style="padding:32px;">Tidak ada data penugasan</td></tr>';
         return;
     }
 
     tbody.innerHTML = grouped.map((row, i) => {
-        const liturgosHtml = renderRoleCell(row.Liturgos, row.service_date, 'Liturgos');
-        const singerHtml = renderRoleCell(row.Singer, row.service_date, 'Singer');
-        const kolektanHtml = renderRoleCell(row.Kolektan, row.service_date, 'Kolektan');
+        const liturgosHtml = renderRoleCell(row.Liturgos);
+        const singerHtml = renderRoleCell(row.Singer);
+        const kolektanHtml = renderRoleCell(row.Kolektan);
 
         return '<tr>' +
-            '<td class="text-center">' + (i + 1) + '</td>' +
+            '<td class="text-center font-bold">' + (i + 1) + '</td>' +
             '<td style="white-space:nowrap;">' + formatDateIndonesian(row.service_date) + '</td>' +
             '<td class="schedule-cell">' + liturgosHtml + '</td>' +
             '<td class="schedule-cell">' + singerHtml + '</td>' +
             '<td class="schedule-cell">' + kolektanHtml + '</td>' +
+            '<td class="text-center" style="white-space:nowrap;">' +
+                '<button type="button" class="btn btn-secondary btn-sm" onclick="openDateEditModal(\'' + row.service_date + '\')" title="Edit seluruh penugasan pada tanggal ini" style="padding:5px 12px; font-size:12px; display:inline-flex; align-items:center; gap:4px;">' +
+                    '<span class="material-icons-outlined" style="font-size:15px;">edit</span> Edit' +
+                '</button>' +
+            '</td>' +
             '</tr>';
     }).join('');
 }
 
-function renderRoleCell(members, date, role) {
+function renderRoleCell(members) {
     if (!members || members.length === 0) {
-        return '<span class="text-danger">⚠ Kosong</span>';
+        return '<span class="text-danger" style="font-size:12px;">⚠ Kosong</span>';
     }
 
-    return members.map(m => {
-        const genderIcon = m.gender === 'L' ? '♂' : '♀';
-        return '<div class="schedule-name">' +
-            '<span>' + genderIcon + ' ' + escapeHtml(m.name) + '</span>' +
-            ' <button class="edit-trigger" onclick="openEditModal(\'' + m.assignmentId + '\')" title="Edit">' +
-                '<span class="material-icons-outlined" style="font-size:14px;">edit</span>' +
-            '</button>' +
-            '</div>';
-    }).join('');
+    return '<div class="role-cell-members">' +
+        members.map((m, idx) => {
+            const genderIcon = m.gender === 'L' ? '♂' : '♀';
+            const numLabel = members.length > 1 ? '<span class="cell-num" style="margin-right:5px;">' + (idx + 1) + '</span>' : '';
+            return '<div class="schedule-name">' +
+                '<span>' + numLabel + genderIcon + ' ' + escapeHtml(m.name) + '</span>' +
+                '</div>';
+        }).join('') +
+        '</div>';
 }
 
-async function openEditModal(assignmentId) {
+async function openRoleEditModal(date, role) {
     const modal = document.getElementById('editModal');
-    const dateEl = document.getElementById('editDate');
-    const roleEl = document.getElementById('editRole');
-    const currentEl = document.getElementById('editCurrentMember');
-    const selectEl = document.getElementById('editNewMember');
+    const titleEl = document.getElementById('editModalTitle');
+    const subtitleEl = document.getElementById('editModalSubtitle');
+    const ruleHintEl = document.getElementById('editModalRuleHint');
+    const alertEl = document.getElementById('editModalAlert');
+    const slotsContainer = document.getElementById('editSlotsContainer');
 
-    if (!modal || !selectEl) return;
+    if (!modal || !slotsContainer) return;
 
-    const assignment = currentAssignments.find(a => a.id === assignmentId);
-    if (!assignment) return;
+    if (alertEl) {
+        alertEl.classList.add('hidden');
+        alertEl.textContent = '';
+    }
 
-    const date = assignment.service_date;
-    const role = assignment.role;
-    const currentName = assignment.members?.name || 'Unknown';
+    const dateAssignments = currentAssignments.filter(a => a.service_date === date);
+    const roleAssignments = dateAssignments.filter(a => a.role === role);
 
-    editingAssignment = assignmentId;
+    if (titleEl) titleEl.textContent = 'Edit Petugas ' + role + ' (' + roleAssignments.length + ' Anggota)';
+    if (subtitleEl) subtitleEl.textContent = formatDateIndonesian(date);
 
-    if (dateEl) dateEl.textContent = formatDateIndonesian(date);
-    if (roleEl) roleEl.textContent = role;
-    if (currentEl) currentEl.textContent = currentName;
+    if (ruleHintEl) {
+        ruleHintEl.classList.remove('hidden');
+        if (role === 'Singer') {
+            ruleHintEl.innerHTML = '💡 <strong>Aturan Singer:</strong> 2 Perempuan + 1 Laki-laki. Anda dapat mengganti semua atau salah satu dari 3 anggota di bawah:';
+        } else if (role === 'Kolektan') {
+            ruleHintEl.innerHTML = '💡 <strong>Aturan Kolektan:</strong> 1 Laki-laki + 1 Perempuan. Anda dapat mengganti kedua anggota di bawah:';
+        } else {
+            ruleHintEl.innerHTML = '💡 <strong>Aturan Liturgos:</strong> Mengikuti urutan pola gender L - P - P sepanjang tahun.';
+        }
+    }
 
-    selectEl.innerHTML = '<option value="">Memuat...</option>';
+    slotsContainer.innerHTML = '<div class="text-center text-muted" style="padding:24px;"><div class="spinner" style="margin:0 auto 8px;"></div>Memuat data anggota...</div>';
     modal.classList.add('active');
 
     try {
@@ -251,54 +279,202 @@ async function openEditModal(assignmentId) {
 
         if (error) throw error;
 
-        const assignedOnDate = currentAssignments
-            .filter(a => a.service_date === date && a.id !== assignmentId)
+        // Anggota yang sudah bertugas di peran LAIN pada tanggal yang sama tidak boleh dipilih
+        const assignedOtherRoles = dateAssignments
+            .filter(a => a.role !== role)
             .map(a => a.member_id);
 
-        const eligible = (members || []).filter(m => !assignedOnDate.includes(m.id));
+        const eligible = (members || []).filter(m => !assignedOtherRoles.includes(m.id));
 
-        selectEl.innerHTML = '<option value="">— Pilih anggota —</option>' +
-            eligible.map(m => {
-                const g = m.gender === 'L' ? '♂' : '♀';
-                return '<option value="' + m.id + '">' + g + ' ' + m.name + '</option>';
-            }).join('');
+        let html = '';
+        roleAssignments.forEach((a, idx) => {
+            const curMember = a.members || {};
+            const slotNum = roleAssignments.length > 1 ? ' ' + (idx + 1) : '';
+            html += '<div class="edit-slot-group">' +
+                '<label class="form-label">' +
+                    '<span>' + role + slotNum + '</span>' +
+                    '<span class="prev-info">Saat ini: ' + (curMember.gender === 'L' ? '♂ ' : '♀ ') + escapeHtml(curMember.name || '-') + '</span>' +
+                '</label>' +
+                '<select class="form-select edit-slot-select" data-assignment-id="' + a.id + '" data-original-member-id="' + a.member_id + '">' +
+                    '<option value="">— Pilih Anggota —</option>' +
+                    eligible.map(m => {
+                        const g = m.gender === 'L' ? '♂' : '♀';
+                        const selected = m.id === a.member_id ? ' selected' : '';
+                        return '<option value="' + m.id + '"' + selected + '>' + g + ' ' + escapeHtml(m.name) + '</option>';
+                    }).join('') +
+                '</select>' +
+            '</div>';
+        });
 
+        slotsContainer.innerHTML = html;
     } catch (err) {
-        console.error('Load eligible members error:', err);
-        selectEl.innerHTML = '<option value="">Gagal memuat</option>';
+        console.error('Load role edit members error:', err);
+        slotsContainer.innerHTML = '<div class="text-danger" style="padding:16px;">Gagal memuat data anggota: ' + (err.message || err) + '</div>';
+    }
+}
+
+async function openDateEditModal(date) {
+    const modal = document.getElementById('editModal');
+    const titleEl = document.getElementById('editModalTitle');
+    const subtitleEl = document.getElementById('editModalSubtitle');
+    const ruleHintEl = document.getElementById('editModalRuleHint');
+    const alertEl = document.getElementById('editModalAlert');
+    const slotsContainer = document.getElementById('editSlotsContainer');
+
+    if (!modal || !slotsContainer) return;
+
+    if (alertEl) {
+        alertEl.classList.add('hidden');
+        alertEl.textContent = '';
+    }
+
+    if (titleEl) titleEl.textContent = 'Edit Semua Petugas Pelayanan (6 Orang)';
+    if (subtitleEl) subtitleEl.textContent = formatDateIndonesian(date);
+    if (ruleHintEl) {
+        ruleHintEl.classList.remove('hidden');
+        ruleHintEl.innerHTML = '💡 Edit sekaligus seluruh petugas: <strong>1 Liturgos</strong>, <strong>3 Singer</strong>, dan <strong>2 Kolektan</strong>.';
+    }
+
+    slotsContainer.innerHTML = '<div class="text-center text-muted" style="padding:24px;"><div class="spinner" style="margin:0 auto 8px;"></div>Memuat data anggota...</div>';
+    modal.classList.add('active');
+
+    try {
+        const { data: allMembers, error } = await supabaseClient
+            .from('members')
+            .select('*')
+            .order('name');
+
+        if (error) throw error;
+
+        const dateAssignments = currentAssignments.filter(a => a.service_date === date);
+        const roles = ['Liturgos', 'Singer', 'Kolektan'];
+
+        let html = '';
+        roles.forEach(role => {
+            const roleAssignments = dateAssignments.filter(a => a.role === role);
+            const capField = 'can_' + role.toLowerCase();
+            const eligible = (allMembers || []).filter(m => m[capField] === true);
+
+            html += '<div style="margin-top:14px; margin-bottom:6px; font-weight:700; color:var(--text); font-size:13px; display:flex; align-items:center; gap:6px;">' +
+                '<span class="material-icons-outlined" style="font-size:16px; color:var(--primary);">' + (role === 'Liturgos' ? 'record_voice_over' : (role === 'Singer' ? 'music_note' : 'volunteer_activism')) + '</span> ' +
+                role + ' (' + roleAssignments.length + ' Orang)' +
+                '</div>';
+
+            roleAssignments.forEach((a, idx) => {
+                const curMember = a.members || {};
+                const slotLabel = roleAssignments.length > 1 ? role + ' ' + (idx + 1) : role;
+                html += '<div class="edit-slot-group">' +
+                    '<label class="form-label">' +
+                        '<span>' + slotLabel + '</span>' +
+                        '<span class="prev-info">Saat ini: ' + (curMember.gender === 'L' ? '♂ ' : '♀ ') + escapeHtml(curMember.name || '-') + '</span>' +
+                    '</label>' +
+                    '<select class="form-select edit-slot-select" data-assignment-id="' + a.id + '" data-original-member-id="' + a.member_id + '">' +
+                        '<option value="">— Pilih Anggota —</option>' +
+                        eligible.map(m => {
+                            const g = m.gender === 'L' ? '♂' : '♀';
+                            const selected = m.id === a.member_id ? ' selected' : '';
+                            return '<option value="' + m.id + '"' + selected + '>' + g + ' ' + escapeHtml(m.name) + '</option>';
+                        }).join('') +
+                    '</select>' +
+                '</div>';
+            });
+        });
+
+        slotsContainer.innerHTML = html;
+    } catch (err) {
+        console.error('Load date edit members error:', err);
+        slotsContainer.innerHTML = '<div class="text-danger" style="padding:16px;">Gagal memuat data anggota: ' + (err.message || err) + '</div>';
     }
 }
 
 async function saveAssignmentEdit() {
-    const selectEl = document.getElementById('editNewMember');
-    const newMemberId = selectEl?.value;
+    const alertEl = document.getElementById('editModalAlert');
+    if (alertEl) {
+        alertEl.classList.add('hidden');
+        alertEl.textContent = '';
+    }
 
-    if (!newMemberId || !editingAssignment) {
-        showToast('Pilih anggota terlebih dahulu', 'error');
+    const selectEls = Array.from(document.querySelectorAll('.edit-slot-select'));
+    if (selectEls.length === 0) return;
+
+    // Pastikan tidak ada dropdown yang kosong
+    for (const sel of selectEls) {
+        if (!sel.value) {
+            if (alertEl) {
+                alertEl.textContent = 'Harap pilih anggota untuk setiap posisi (tidak boleh kosong).';
+                alertEl.classList.remove('hidden');
+            } else {
+                showToast('Semua posisi harus diisi', 'error');
+            }
+            return;
+        }
+    }
+
+    // Pastikan tidak ada anggota yang dipilih ganda pada hari yang sama
+    const chosenIds = selectEls.map(s => s.value);
+    const uniqueChosen = new Set(chosenIds);
+    if (uniqueChosen.size !== chosenIds.length) {
+        if (alertEl) {
+            alertEl.textContent = 'Perhatian: Ada anggota yang dipilih lebih dari satu kali pada tanggal yang sama!';
+            alertEl.classList.remove('hidden');
+        } else {
+            showToast('Anggota tidak boleh bertugas ganda pada hari yang sama', 'error');
+        }
         return;
     }
 
-    try {
-        const { error } = await supabaseClient
-            .from('schedule_assignments')
-            .update({ member_id: newMemberId })
-            .eq('id', editingAssignment);
-
-        if (error) throw error;
-
-        showToast('Penugasan berhasil diperbarui', 'success');
+    // Cek apakah ada perubahan
+    const changes = selectEls.filter(sel => sel.value !== sel.dataset.originalMemberId);
+    if (changes.length === 0) {
+        showToast('Tidak ada perubahan yang disimpan', 'info');
         document.getElementById('editModal')?.classList.remove('active');
-        editingAssignment = null;
+        return;
+    }
+
+    const saveBtn = document.getElementById('saveEditBtn');
+    if (saveBtn) {
+        saveBtn.disabled = true;
+        saveBtn.innerHTML = '<span class="spinner" style="width:16px;height:16px;border-width:2px;"></span> Menyimpan...';
+    }
+
+    try {
+        const updatePromises = changes.map(sel =>
+            supabaseClient
+                .from('schedule_assignments')
+                .update({ member_id: sel.value })
+                .eq('id', sel.dataset.assignmentId)
+        );
+
+        const results = await Promise.all(updatePromises);
+        for (const res of results) {
+            if (res.error) throw res.error;
+        }
+
+        showToast(changes.length + ' penugasan berhasil diperbarui', 'success');
+        document.getElementById('editModal')?.classList.remove('active');
 
         if (currentSchedule) {
             await loadSchedule(currentSchedule.year, currentSchedule.semester);
         }
-
     } catch (err) {
-        console.error('Save edit error:', err);
-        showToast('Gagal memperbarui: ' + err.message, 'error');
+        console.error('Save assignment edit error:', err);
+        if (alertEl) {
+            alertEl.textContent = 'Gagal menyimpan: ' + (err.message || err);
+            alertEl.classList.remove('hidden');
+        } else {
+            showToast('Gagal menyimpan: ' + err.message, 'error');
+        }
+    } finally {
+        if (saveBtn) {
+            saveBtn.disabled = false;
+            saveBtn.innerHTML = '<span class="material-icons-outlined">save</span> Simpan Perubahan';
+        }
     }
 }
+
+window.openRoleEditModal = openRoleEditModal;
+window.openDateEditModal = openDateEditModal;
+window.openEditModal = openRoleEditModal;
 
 async function togglePublish() {
     if (!currentSchedule) return;
@@ -378,11 +554,14 @@ async function handleDeleteSchedule() {
 }
 
 function runValidation(grouped) {
-    const panel = document.getElementById('validationPanel');
     const list = document.getElementById('validationList');
-    if (!panel || !list) return;
+    const statusBtn = document.getElementById('validationStatusBtn');
+    const statusIcon = document.getElementById('valStatusIcon');
+    const statusText = document.getElementById('valStatusText');
+    const summaryBadge = document.getElementById('valSummaryBadge');
 
-    panel.classList.remove('hidden');
+    if (!statusBtn && !list) return;
+
     const checks = [];
 
     let allFilled = true;
@@ -472,13 +651,40 @@ function runValidation(grouped) {
         text: consecutiveRepeats === 0 ? 'Tidak ada penugasan posisi sama berturut-turut' : consecutiveRepeats + ' pengulangan posisi berturut-turut ditemukan'
     });
 
-    const iconMap = { pass: 'check_circle', fail: 'cancel', warn: 'warning' };
-    list.innerHTML = checks.map(c => {
-        return '<div class="validation-item validation-' + c.status + '">' +
-            '<span class="material-icons-outlined">' + iconMap[c.status] + '</span>' +
-            '<span>' + c.text + '</span>' +
-            '</div>';
-    }).join('');
+    const hasFail = checks.some(c => c.status === 'fail');
+    const warnCount = checks.filter(c => c.status === 'warn').length;
+
+    let overall = 'pass';
+    if (hasFail) {
+        overall = 'fail';
+    } else if (warnCount > 0) {
+        overall = 'warn';
+    }
+
+    if (statusBtn) {
+        statusBtn.classList.remove('status-pass', 'status-warn', 'status-fail');
+        statusBtn.classList.add('status-' + overall);
+    }
+    if (statusIcon) {
+        statusIcon.textContent = overall === 'pass' ? 'check_circle' : (overall === 'warn' ? 'warning' : 'cancel');
+    }
+    if (statusText) {
+        statusText.textContent = overall === 'pass' ? 'Valid' : (overall === 'warn' ? 'Catatan (' + warnCount + ')' : 'Tidak Sesuai');
+    }
+    if (summaryBadge) {
+        summaryBadge.className = 'badge ' + (overall === 'pass' ? 'badge-success' : (overall === 'warn' ? 'badge-warning' : 'badge-danger'));
+        summaryBadge.textContent = overall === 'pass' ? 'Semua Sesuai' : (overall === 'warn' ? warnCount + ' Catatan' : 'Ada Ketidaksesuaian');
+    }
+
+    if (list) {
+        const iconMap = { pass: 'check_circle', fail: 'cancel', warn: 'warning' };
+        list.innerHTML = checks.map(c => {
+            return '<div class="validation-item validation-' + c.status + '">' +
+                '<span class="material-icons-outlined">' + iconMap[c.status] + '</span>' +
+                '<span>' + c.text + '</span>' +
+                '</div>';
+        }).join('');
+    }
 }
 
 function formatDateIndonesian(dateStr) {

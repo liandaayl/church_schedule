@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="id">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -8,72 +9,113 @@
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <link href="https://fonts.googleapis.com/icon?family=Material+Icons+Outlined" rel="stylesheet">
 </head>
+
 <body>
     <div class="public-page">
         <header class="public-header">
-            <h1>⛪ Jadwal Pelayanan Gereja</h1>
-            <p id="publicChurchName">Gereja</p>
+            <img src="assets/logo.png" alt="Logo BKPN" style="height:48px; margin-bottom:8px;"/>
+            <h1>Jadwal Pelayanan</h1>
+            <p id="publicChurchName">Jemaat BKPN Botohilitano</p>
         </header>
 
         <div class="public-content">
             <div class="public-filters">
-                <div class="form-group" style="margin-bottom:0;">
-                    <label class="form-label" for="publicYear">Tahun</label>
-                    <select id="publicYear" class="form-select"></select>
+                <div class="public-filters-row">
+                    <div class="form-group" style="margin-bottom:0;">
+                        <label class="form-label" for="publicYear">Tahun</label>
+                        <select id="publicYear" class="form-select"></select>
+                    </div>
+                    <div class="form-group" style="margin-bottom:0;">
+                        <label class="form-label" for="publicSemester">Periode</label>
+                        <select id="publicSemester" class="form-select">
+                            <option value="1">Semester 1 (Jan - Jun)</option>
+                            <option value="2">Semester 2 (Jul - Des)</option>
+                        </select>
+                    </div>
                 </div>
-                <div class="form-group" style="margin-bottom:0;">
-                    <label class="form-label" for="publicSemester">Periode</label>
-                    <select id="publicSemester" class="form-select">
-                        <option value="1">Semester 1 (Jan - Jun)</option>
-                        <option value="2">Semester 2 (Jul - Des)</option>
-                    </select>
-                </div>
-                <button id="loadPublicBtn" class="btn btn-primary" style="margin-top:auto;">
+                <button id="loadPublicBtn" class="btn btn-primary">
                     <span class="material-icons-outlined">search</span>
                     Lihat Jadwal
                 </button>
             </div>
 
-            <div id="publicPeriodLabel" class="hidden" style="margin-bottom:16px; font-size:16px; font-weight:600; color:var(--text);"></div>
-
-            <div id="publicTableContainer" class="hidden">
-                <div class="table-container">
-                    <table class="data-table">
-                        <thead>
-                            <tr>
-                                <th style="width:40px;">No</th>
-                                <th>Hari / Tanggal</th>
-                                <th>Liturgos</th>
-                                <th>Singer</th>
-                                <th>Kolektan</th>
-                            </tr>
-                        </thead>
-                        <tbody id="publicTableBody"></tbody>
-                    </table>
+            <div id="publicScheduleHeader" class="hidden"
+                style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
+                <div id="publicPeriodLabel" style="font-size:15px; font-weight:700; color:var(--text);"></div>
+                <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+                    <div class="entries-control" style="font-size:13px; color:var(--text-light);">
+                        <label>Tampilkan
+                            <select id="publicEntriesSelect" class="form-select form-select-sm" style="display:inline-block; width:auto; margin:0 4px; padding:4px 26px 4px 10px; font-size:13px;">
+                                <option value="5">5</option>
+                                <option value="10" selected>10</option>
+                                <option value="20">20</option>
+                                <option value="all">Semua</option>
+                            </select>
+                            data
+                        </label>
+                    </div>
+                    <div class="view-toggle-group" id="publicViewToggle">
+                        <button type="button" class="btn-toggle-view active" id="btnViewCards"
+                            onclick="setPublicViewMode('cards')">
+                            <span class="material-icons-outlined" style="font-size:15px;">view_agenda</span> Kartu
+                        </button>
+                        <button type="button" class="btn-toggle-view" id="btnViewTable"
+                            onclick="setPublicViewMode('table')">
+                            <span class="material-icons-outlined" style="font-size:15px;">table_rows</span> Tabel
+                        </button>
+                    </div>
                 </div>
             </div>
 
-            <div id="publicEmptyState" class="empty-state hidden">
-                <span class="material-icons-outlined">event_busy</span>
-                <h3>Belum Ada Jadwal</h3>
-                <p>Jadwal pelayanan untuk periode ini belum tersedia.</p>
+            <div id="publicTableContainer" class="hidden">
+                <!-- Mobile Cards View -->
+                <div id="publicCardsView" class="public-cards-container"></div>
+
+                <!-- Desktop / Table View -->
+                <div id="publicTableView" class="table-container">
+                    <div class="table-wrapper">
+                        <table class="data-table">
+                            <thead>
+                                <tr>
+                                    <th style="width:36px;">No</th>
+                                    <th>Hari / Tanggal</th>
+                                    <th>Liturgos</th>
+                                    <th>Singer</th>
+                                    <th>Kolektan</th>
+                                </tr>
+                            </thead>
+                            <tbody id="publicTableBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div id="publicPaginationContainer" class="pagination-container hidden">
+                    <div class="pagination-info" id="publicPaginationInfo">Menampilkan data</div>
+                    <div class="pagination-buttons" id="publicPaginationButtons"></div>
+                </div>
             </div>
+
+                <div id="publicEmptyState" class="empty-state hidden">
+                    <span class="material-icons-outlined">event_busy</span>
+                    <h3>Belum Ada Jadwal</h3>
+                    <p>Jadwal pelayanan untuk periode ini belum tersedia.</p>
+                </div>
+            </div>
+
+            <footer class="public-footer">
+                <p>ChurchSched — Sistem Penjadwalan Pelayanan Gereja</p>
+                <p style="margin-top:8px;">
+                    <a href="index.html" style="color:var(--text-lighter); text-decoration:none;">
+                        <span class="material-icons-outlined" style="font-size:14px; vertical-align:middle;">lock</span>
+                        Admin Login
+                    </a>
+                </p>
+            </footer>
         </div>
 
-        <footer class="public-footer">
-            <p>ChurchSched — Sistem Penjadwalan Pelayanan Gereja</p>
-            <p style="margin-top:8px;">
-                <a href="index.html" style="color:var(--text-lighter); text-decoration:none;">
-                    <span class="material-icons-outlined" style="font-size:14px; vertical-align:middle;">lock</span>
-                    Admin Login
-                </a>
-            </p>
-        </footer>
-    </div>
-
-    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <script src="js/config.js"></script>
-    <script src="js/public.js"></script>
+        <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+        <script src="js/config.js"></script>
+        <script src="js/public.js"></script>
 </body>
-</html>
 
+</html>

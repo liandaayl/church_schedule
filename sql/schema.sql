@@ -8,21 +8,8 @@ CREATE TABLE IF NOT EXISTS public.members (
     can_liturgos  BOOLEAN DEFAULT false,
     can_kolektan  BOOLEAN DEFAULT false,
     can_singer    BOOLEAN DEFAULT false,
-    partner_id    UUID REFERENCES public.members(id) ON DELETE SET NULL,
     created_at    TIMESTAMPTZ DEFAULT now()
 );
-
-DO $$
-BEGIN
-    IF NOT EXISTS (
-        SELECT 1 FROM information_schema.columns 
-        WHERE table_schema = 'public' 
-        AND table_name = 'members' 
-        AND column_name = 'partner_id'
-    ) THEN
-        ALTER TABLE public.members ADD COLUMN partner_id UUID REFERENCES public.members(id) ON DELETE SET NULL;
-    END IF;
-END $$;
 
 CREATE TABLE IF NOT EXISTS public.schedules (
     id          UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
@@ -48,7 +35,7 @@ CREATE TABLE IF NOT EXISTS public.profiles (
     created_at  TIMESTAMPTZ DEFAULT now()
 );
 
-
+-- Migrasi relasi: pastikan RESTRICT agar riwayat penugasan tidak terhapus jika anggota dihapus
 DO $$
 BEGIN
     IF EXISTS (
@@ -74,12 +61,13 @@ ALTER TABLE public.schedules ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.schedule_assignments ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.profiles ENABLE ROW LEVEL SECURITY;
 
+-- Pengamanan search_path pada SECURITY DEFINER function
 CREATE OR REPLACE FUNCTION public.is_admin()
 RETURNS BOOLEAN
 LANGUAGE plpgsql
 SECURITY DEFINER
 STABLE
-SET search_path = public
+SET search_path = ''
 AS $$
 BEGIN
     RETURN EXISTS (
@@ -148,12 +136,12 @@ CREATE POLICY "profiles_select_own" ON public.profiles FOR SELECT TO authenticat
 CREATE POLICY "profiles_insert_admin" ON public.profiles FOR INSERT TO authenticated WITH CHECK (public.is_admin());
 CREATE POLICY "profiles_update_admin" ON public.profiles FOR UPDATE TO authenticated USING (public.is_admin()) WITH CHECK (public.is_admin());
 
--- Auto-create profile trigger on signup (first user is admin, others viewer)
+-- Auto-create profile trigger on signup (keamanan pendaftaran admin)
 CREATE OR REPLACE FUNCTION public.handle_new_user()
 RETURNS TRIGGER
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = public
+SET search_path = ''
 AS $$
 DECLARE
     admin_count INTEGER;
@@ -161,10 +149,13 @@ DECLARE
 BEGIN
     SELECT COUNT(*) INTO admin_count FROM public.profiles WHERE role = 'admin';
 
+    -- Hanya pengguna pertama yang dibuat via dashboard Supabase (terkonfirmasi/diundang) yang menjadi admin.
+    -- Pengguna publik biasa akan selalu menjadi viewer demi keamanan.
     IF admin_count = 0 AND (
-        (NEW.email_confirmed_at IS NOT NULL AND (NEW.confirmation_token IS NULL OR NEW.confirmation_token = ''))
-        OR (NEW.raw_app_meta_data->>'role' = 'admin')
-        OR (NEW.raw_user_meta_data->>'role' = 'admin')
+        NEW.raw_app_meta_data->>'role' = 'admin'
+        OR NEW.raw_user_meta_data->>'role' = 'admin'
+        OR (NEW.email_confirmed_at IS NOT NULL AND NEW.invited_at IS NOT NULL)
+        OR (NEW.email_confirmed_at IS NOT NULL AND (NEW.confirmation_token IS NULL OR NEW.confirmation_token = ''))
     ) THEN
         assigned_role := 'admin';
     ELSE

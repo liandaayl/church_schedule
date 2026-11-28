@@ -59,7 +59,7 @@ Jadwal disusun per semester (6 bulan) dan dapat dipublikasikan agar seluruh jema
 1. Buka menu **Project Settings** > **API** di dashboard Supabase.
 2. Catat dua nilai berikut:
    - **Project URL** — contoh: `https://xxxxx.supabase.co`
-   - **anon / public key** — key publik (dapat berupa string diawali `eyJ...` atau format baru `sb_publishable_...`)
+   - **anon / public key** — key API publik proyek Anda (misalnya `sb_publishable_...` atau token JWT anon)
 
 ---
 
@@ -71,7 +71,7 @@ Buka file `js/config.js` dan sesuaikan kredensial Supabase Anda:
 
 ```javascript
 const SUPABASE_URL = 'https://xxxxx.supabase.co';      // Project URL (tanpa /rest/v1/)
-const SUPABASE_ANON_KEY = 'eyJhbGciOiJI...';           // anon / public key
+const SUPABASE_ANON_KEY = 'sb_publishable_...';        // anon / public key
 ```
 
 ### Sesuaikan Nama Gereja

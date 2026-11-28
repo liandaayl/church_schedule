@@ -62,22 +62,8 @@ function initImportModal() {
                     can_singer: m.can_singer
                 }));
 
-                const { data: insertedMembers, error } = await supabaseClient.from('members').insert(insertData).select();
+                const { error } = await supabaseClient.from('members').insert(insertData);
                 if (error) throw error;
-
-                const nameToMember = {};
-                (insertedMembers || []).forEach(m => {
-                    nameToMember[m.name.toLowerCase().trim()] = m;
-                });
-                for (const vm of validMembers) {
-                    if (vm.partnerName && nameToMember[vm.partnerName.toLowerCase().trim()]) {
-                        const m1 = nameToMember[vm.name.toLowerCase().trim()];
-                        const m2 = nameToMember[vm.partnerName.toLowerCase().trim()];
-                        if (m1 && m2 && m1.id !== m2.id) {
-                            await supabaseClient.from('members').update({ partner_id: m2.id }).eq('id', m1.id);
-                        }
-                    }
-                }
 
                 const skipped = parsedImportData.length - validMembers.length;
                 showToast(validMembers.length + ' anggota berhasil diimpor' + (skipped > 0 ? ', ' + skipped + ' dilewati' : ''), 'success');
@@ -132,7 +118,6 @@ async function parseExcelFile(file) {
                         can_liturgos,
                         can_kolektan,
                         can_singer,
-                        partnerName,
                         isValid: validName && validGender && hasCapability,
                         errors: [
                             ...(!validName ? ['Nama kosong'] : []),
@@ -194,7 +179,7 @@ function showImportPreview(members) {
     html += '</div>';
 
     html += '<div class="table-container"><table class="data-table"><thead><tr>';
-    html += '<th>Baris</th><th>Nama</th><th>Gender</th><th>L</th><th>K</th><th>S</th><th>Pasangan</th><th>Status</th>';
+    html += '<th>Baris</th><th>Nama</th><th>Gender</th><th>L</th><th>K</th><th>S</th><th>Status</th>';
     html += '</tr></thead><tbody>';
 
     members.forEach(m => {
@@ -206,7 +191,6 @@ function showImportPreview(members) {
         html += '<td>' + (m.can_liturgos ? '✓' : '-') + '</td>';
         html += '<td>' + (m.can_kolektan ? '✓' : '-') + '</td>';
         html += '<td>' + (m.can_singer ? '✓' : '-') + '</td>';
-        html += '<td>' + escapeHtml(m.partnerName || '-') + '</td>';
         html += '<td>' + (m.isValid
             ? '<span class="text-success">✓</span>'
             : '<span class="text-danger">' + m.errors.join(', ') + '</span>') + '</td>';

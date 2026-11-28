@@ -94,10 +94,6 @@ function scoreCandidate(member, role, assignmentCounts, lastAssignmentDate, curr
         score += 32;
     }
 
-    if (member.partner_id && dateAssignments[dateStr] && dateAssignments[dateStr].has(member.partner_id)) {
-        score -= 500;
-    }
-
     if (previousDateRoles[role] && previousDateRoles[role].has(member.id)) {
         score -= 1000;
     }
@@ -384,20 +380,6 @@ async function generateSchedule(year, semester, onProgress) {
             });
         }
 
-        const currentAssignedList = Array.from(dateAssignments[dateStr]);
-        for (const mid of currentAssignedList) {
-            const mem = members.find(x => x.id === mid);
-            if (mem && mem.partner_id && dateAssignments[dateStr].has(mem.partner_id)) {
-                const partnerMem = members.find(x => x.id === mem.partner_id);
-                warnings.push({
-                    type: 'info',
-                    date: dateStr,
-                    role: 'Pasangan',
-                    message: 'Pasangan (' + mem.name + ' & ' + (partnerMem ? partnerMem.name : 'Pasangan') + ') dijadwalkan bersama pada tanggal ini karena tidak ada kombinasi lain yang lebih optimal.'
-                });
-            }
-        }
-
         previousDateRoles = currentDateRoles;
     }
 
@@ -448,6 +430,49 @@ function computeStats(assignments, members, serviceDates) {
 function initSchedulePage() {
     populateScheduleFilters();
     setupScheduleEvents();
+    checkPrerequisites();
+}
+
+async function checkPrerequisites() {
+    const alertEl = document.getElementById('prerequisiteAlert');
+    const generateBtn = document.getElementById('generateBtn');
+    if (!alertEl) return;
+
+    try {
+        const { data: members, error } = await supabaseClient.from('members').select('*');
+        if (error) throw error;
+
+        const errors = [];
+        if (!members || members.length < 6) {
+            errors.push('Jumlah anggota terdaftar kurang dari 6 orang (saat ini: ' + (members ? members.length : 0) + '). Diperlukan minimal 6 anggota untuk mengisi penugasan per tanggal.');
+        } else {
+            const litM = members.filter(m => m.can_liturgos && m.gender === 'L');
+            const litF = members.filter(m => m.can_liturgos && m.gender === 'P');
+            const kolM = members.filter(m => m.can_kolektan && m.gender === 'L');
+            const kolF = members.filter(m => m.can_kolektan && m.gender === 'P');
+            const singM = members.filter(m => m.can_singer && m.gender === 'L');
+            const singF = members.filter(m => m.can_singer && m.gender === 'P');
+
+            if (litM.length === 0) errors.push('Tidak ada anggota laki-laki yang bisa Liturgos.');
+            if (litF.length === 0) errors.push('Tidak ada anggota perempuan yang bisa Liturgos.');
+            if (kolM.length === 0) errors.push('Tidak ada anggota laki-laki yang bisa Kolektan.');
+            if (kolF.length === 0) errors.push('Tidak ada anggota perempuan yang bisa Kolektan.');
+            if (singM.length === 0) errors.push('Tidak ada anggota laki-laki yang bisa Singer.');
+            if (singF.length < 2) errors.push('Anggota perempuan yang bisa Singer kurang dari 2 (saat ini: ' + singF.length + '). Diperlukan minimal 2 orang.');
+        }
+
+        if (errors.length > 0) {
+            alertEl.classList.remove('hidden');
+            alertEl.innerHTML = '<span class="material-icons-outlined">error</span><div><strong>Pemeriksaan Prasyarat:</strong><ul style="margin:4px 0 0 16px;padding:0;">' +
+                errors.map(e => '<li>' + e + '</li>').join('') + '</ul></div>';
+            if (generateBtn) generateBtn.disabled = true;
+        } else {
+            alertEl.classList.add('hidden');
+            if (generateBtn) generateBtn.disabled = false;
+        }
+    } catch (e) {
+        console.error('Check prerequisites error:', e);
+    }
 }
 
 function populateScheduleFilters() {
@@ -554,8 +579,15 @@ async function handleGenerate() {
         await saveScheduleToDatabase(year, semester, result.assignments);
         showGenerateResults(result, year, semester);
 
+        if (result.warnings && result.warnings.length > 0) {
+            showToast('Jadwal dibuat dengan ' + result.warnings.length + ' catatan pemeriksaan.', 'info');
+        } else {
+            showToast('Jadwal berhasil di-generate untuk Semester ' + semester + ' ' + year + '!', 'success');
+        }
+
     } catch (err) {
         console.error('Generate error:', err);
+        showToast('Gagal membuat jadwal: ' + err.message, 'error');
         if (resultsEl) {
             resultsEl.classList.remove('hidden');
             resultsEl.innerHTML = '<div class="alert alert-danger"><span class="material-icons-outlined">error</span> ' +
@@ -646,4 +678,31 @@ function showGenerateResults(result, year, semester) {
 
     resultsEl.innerHTML = html;
     resultsEl.classList.remove('hidden');
+}
+
+if (typeof showToast === 'undefined') {
+    function showToast(message, type) {
+        type = type || 'success';
+        let container = document.getElementById('toastContainer');
+        if (!container) {
+            container = document.createElement('div');
+            container.id = 'toastContainer';
+            container.className = 'toast-container';
+            document.body.appendChild(container);
+        }
+
+        const iconMap = { success: 'check_circle', error: 'error', info: 'info' };
+        const toast = document.createElement('div');
+        toast.className = 'toast toast-' + type;
+        toast.innerHTML =
+            '<span class="material-icons-outlined" style="color:var(--' + (type === 'error' ? 'danger' : type) + ');">' +
+            (iconMap[type] || 'info') + '</span>' +
+            '<span>' + message + '</span>';
+        container.appendChild(toast);
+        setTimeout(() => {
+            toast.style.opacity = '0';
+            toast.style.transform = 'translateX(100%)';
+            setTimeout(() => toast.remove(), 300);
+        }, 3000);
+    }
 }
