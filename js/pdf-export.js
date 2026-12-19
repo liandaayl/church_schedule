@@ -1,13 +1,11 @@
-// Export schedule to PDF with logo and custom header
+// Export schedule to PDF with logo, custom header, and auto-fitted font (max 2 pages)
 async function exportSchedulePDF(scheduleData, year, semester) {
     const { jsPDF } = window.jspdf;
-    const doc = new jsPDF('p', 'mm', 'a4');
 
     // 1cm margin on all sides
     const margin = 10;
-    const pageWidth = doc.internal.pageSize.getWidth();   // 210mm
-    const pageHeight = doc.internal.pageSize.getHeight();  // 297mm
-    const contentWidth = pageWidth - (margin * 2);         // 190mm
+    const contentWidth = 210 - (margin * 2); // 190mm on A4 portrait
+    const logoSize = 12;
 
     // Load logo image as base64
     let logoBase64 = '';
@@ -24,40 +22,11 @@ async function exportSchedulePDF(scheduleData, year, semester) {
         console.error('Failed to load logo for PDF:', e);
     }
 
-    // Logo small, inline with title
-    const logoSize = 12; // mm, small to match text height
-
     const churchName = (window.APP_CONFIG && APP_CONFIG.churchName) ? APP_CONFIG.churchName : 'BKPN Botohilitano';
     const semesterLabel = semester === 1 ? 'Januari - Juni' : 'Juli - Desember';
     const title = 'JADWAL PELAYANAN ' + churchName;
     const period = 'Bulan: ' + semesterLabel + ' ' + year;
 
-    // Draw logo to the left of the title
-    const titleY = margin + 6;
-    if (logoBase64) {
-        const logoX = margin;
-        doc.addImage('data:image/png;base64,' + logoBase64, 'PNG', logoX, titleY - 5, logoSize, logoSize);
-    }
-
-    // Title text (centered, offset slightly right if logo present)
-    doc.setFontSize(14);
-    doc.setFont(undefined, 'bold');
-    doc.setTextColor(26, 54, 93);
-    doc.text(title, pageWidth / 2, titleY, { align: 'center' });
-
-    // Period line
-    doc.setFontSize(10);
-    doc.setFont(undefined, 'normal');
-    doc.setTextColor(113, 128, 150);
-    doc.text(period, pageWidth / 2, titleY + 6, { align: 'center' });
-
-    // Separator line
-    const sepY = titleY + 10;
-    doc.setDrawColor(226, 232, 240);
-    doc.setLineWidth(0.5);
-    doc.line(margin, sepY, pageWidth - margin, sepY);
-
-    // Table data
     const headers = [['No', 'Hari / Tanggal', 'Liturgos', 'Singer', 'Kolektan']];
     const rows = scheduleData.map((row, index) => [
         index + 1,
@@ -67,53 +36,104 @@ async function exportSchedulePDF(scheduleData, year, semester) {
         Array.isArray(row.kolektan) ? row.kolektan.join('\n') : (row.kolektan || '-')
     ]);
 
-    // Column widths that fit within 190mm content area
-    // 10 + 40 + 35 + 60 + 45 = 190
-    doc.autoTable({
-        head: headers,
-        body: rows,
-        startY: sepY + 2,
-        theme: 'grid',
-        headStyles: {
-            fillColor: [26, 54, 93],
-            textColor: 255,
-            fontStyle: 'bold',
-            halign: 'center',
-            fontSize: 8,
-            cellPadding: 3
-        },
-        bodyStyles: {
-            fontSize: 7,
-            cellPadding: 2.5,
-            textColor: [45, 55, 72],
-            lineColor: [226, 232, 240],
-            lineWidth: 0.3
-        },
-        columnStyles: {
-            0: { halign: 'center', cellWidth: 10 },
-            1: { cellWidth: 40 },
-            2: { cellWidth: 35 },
-            3: { cellWidth: 60 },
-            4: { cellWidth: 45 }
-        },
-        alternateRowStyles: { fillColor: [247, 250, 252] },
-        styles: {
-            overflow: 'linebreak',
-            lineColor: [226, 232, 240],
-            lineWidth: 0.3
-        },
-        margin: { top: margin, right: margin, bottom: margin + 5, left: margin },
-        tableWidth: contentWidth,
-        didDrawPage: function (data) {
-            // Footer on every page
-            const pageCount = doc.internal.getNumberOfPages();
-            const currentPage = doc.getCurrentPageInfo().pageNumber;
-            doc.setFontSize(7);
-            doc.setTextColor(160);
-            doc.text('Halaman ' + currentPage + ' dari ' + pageCount, pageWidth / 2, pageHeight - margin, { align: 'center' });
-            doc.text('Dibuat oleh ChurchSched', margin, pageHeight - margin);
+    function buildDoc(cfg) {
+        const d = new jsPDF('p', 'mm', 'a4');
+        const pw = d.internal.pageSize.getWidth();
+        const ph = d.internal.pageSize.getHeight();
+        const titleY = margin + 6;
+
+        if (logoBase64) {
+            d.addImage('data:image/png;base64,' + logoBase64, 'PNG', margin, titleY - 5, logoSize, logoSize);
         }
-    });
+
+        d.setFontSize(14);
+        d.setFont(undefined, 'bold');
+        d.setTextColor(26, 54, 93);
+        d.text(title, pw / 2, titleY, { align: 'center' });
+
+        d.setFontSize(10);
+        d.setFont(undefined, 'normal');
+        d.setTextColor(113, 128, 150);
+        d.text(period, pw / 2, titleY + 6, { align: 'center' });
+
+        const sepY = titleY + 10;
+        d.setDrawColor(226, 232, 240);
+        d.setLineWidth(0.5);
+        d.line(margin, sepY, pw - margin, sepY);
+
+        // Column widths sum to 190mm (8 + 38 + 36 + 62 + 46)
+        d.autoTable({
+            head: headers,
+            body: rows,
+            startY: sepY + 2,
+            theme: 'grid',
+            headStyles: {
+                fillColor: [26, 54, 93],
+                textColor: 255,
+                fontStyle: 'bold',
+                halign: 'center',
+                fontSize: cfg.head,
+                cellPadding: cfg.headPad
+            },
+            bodyStyles: {
+                fontSize: cfg.body,
+                cellPadding: cfg.pad,
+                textColor: [45, 55, 72],
+                lineColor: [226, 232, 240],
+                lineWidth: 0.3,
+                valign: 'middle'
+            },
+            columnStyles: {
+                0: { halign: 'center', cellWidth: 8 },
+                1: { cellWidth: 38 },
+                2: { cellWidth: 36 },
+                3: { cellWidth: 62 },
+                4: { cellWidth: 46 }
+            },
+            alternateRowStyles: { fillColor: [247, 250, 252] },
+            styles: {
+                overflow: 'linebreak',
+                lineColor: [226, 232, 240],
+                lineWidth: 0.3
+            },
+            margin: { top: margin, right: margin, bottom: margin + 5, left: margin },
+            tableWidth: contentWidth
+        });
+
+        // Draw footer after autoTable so total page count is accurate on every page
+        const totalPages = d.internal.getNumberOfPages();
+        for (let p = 1; p <= totalPages; p++) {
+            d.setPage(p);
+            d.setFontSize(7.5);
+            d.setFont(undefined, 'normal');
+            d.setTextColor(160);
+            d.text('Halaman ' + p + ' dari ' + totalPages, pw / 2, ph - margin + 2, { align: 'center' });
+            d.text('Dibuat oleh ChurchSched', margin, ph - margin + 2);
+        }
+
+        return d;
+    }
+
+    // Try largest readable font first (12pt -> 8pt), keep strictly max 2 pages
+    const candidates = [
+        { body: 12,   head: 11,   pad: 1.4, headPad: 2.0 },
+        { body: 11.5, head: 11,   pad: 1.4, headPad: 2.0 },
+        { body: 11,   head: 10.5, pad: 1.5, headPad: 2.2 },
+        { body: 10.5, head: 10,   pad: 1.5, headPad: 2.2 },
+        { body: 10,   head: 9.5,  pad: 1.6, headPad: 2.4 },
+        { body: 9.5,  head: 9,    pad: 1.6, headPad: 2.4 },
+        { body: 9,    head: 8.5,  pad: 1.5, headPad: 2.2 },
+        { body: 8.5,  head: 8,    pad: 1.4, headPad: 2.0 },
+        { body: 8,    head: 8,    pad: 1.2, headPad: 1.8 }
+    ];
+
+    let doc = null;
+    for (let i = 0; i < candidates.length; i++) {
+        doc = buildDoc(candidates[i]);
+        if (doc.internal.getNumberOfPages() <= 2) {
+            break;
+        }
+    }
 
     const filename = 'Jadwal_Pelayanan_' + semesterLabel.replace(/ /g, '_') + '_' + year + '.pdf';
     doc.save(filename);

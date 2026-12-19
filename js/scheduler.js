@@ -78,31 +78,84 @@ function getServiceDatesInPeriod(year, semester) {
     return all.filter(d => semester === 1 ? d.date.getMonth() < 6 : d.date.getMonth() >= 6);
 }
 
-function scoreCandidate(member, role, assignmentCounts, lastAssignmentDate, currentDate, totalMembers, totalAssignmentsSoFar, dateAssignments, dateStr, previousDateRoles) {
-    let score = 0;
+function shuffleArray(arr) {
+    const a = arr.slice();
+    for (let i = a.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+}
 
-    const myCount = assignmentCounts[member.id] || 0;
-    const avgCount = totalMembers > 0 ? totalAssignmentsSoFar / totalMembers : 0;
-    score += (avgCount - myCount) * 12;
+function createRolePool(members, seedCounts, avoidLastIds) {
+    const pool = {
+        all: members.slice(),
+        remaining: [],
+        round: 0
+    };
 
-    const lastDate = lastAssignmentDate[member.id];
-    if (lastDate) {
-        const daysSince = (currentDate.getTime() - lastDate.getTime()) / (1000 * 60 * 60 * 24);
-        score += Math.min(daysSince / 7, 8) * 4;
-        if (daysSince <= 2) score -= 50;
+    function refill(avoidIds) {
+        pool.round++;
+        const shuffled = shuffleArray(pool.all);
+        if (avoidIds && avoidIds.size > 0 && shuffled.length > 1) {
+            const safe = shuffled.filter(m => !avoidIds.has(m.id));
+            const avoided = shuffled.filter(m => avoidIds.has(m.id));
+            pool.remaining = safe.concat(avoided);
+        } else {
+            pool.remaining = shuffled;
+        }
+    }
+
+    if (seedCounts && pool.all.length > 0) {
+        const shuffled = shuffleArray(pool.all);
+        shuffled.sort((a, b) => (seedCounts[a.id] || 0) - (seedCounts[b.id] || 0));
+        if (avoidLastIds && avoidLastIds.size > 0 && shuffled.length > 1) {
+            const safe = shuffled.filter(m => !avoidLastIds.has(m.id));
+            const avoided = shuffled.filter(m => avoidLastIds.has(m.id));
+            pool.remaining = safe.concat(avoided);
+        } else {
+            pool.remaining = shuffled;
+        }
+        pool.round = 1;
     } else {
-        score += 32;
+        refill(avoidLastIds);
     }
 
-    if (previousDateRoles[role] && previousDateRoles[role].has(member.id)) {
-        score -= 1000;
-    }
+    pool.pick = function (excludedToday, avoidPrevDate) {
+        if (pool.all.length === 0) return null;
 
-    const capCount = (member.can_liturgos ? 1 : 0) + (member.can_kolektan ? 1 : 0) + (member.can_singer ? 1 : 0);
-    score += (4 - capCount) * 1.5;
-    score += Math.random() * 2;
+        // 1. Prioritaskan kandidat di putaran ini yang belum bertugas hari ini & tidak di peran sama tanggal sebelumnya
+        let idx = pool.remaining.findIndex(m => !excludedToday.has(m.id) && !(avoidPrevDate && avoidPrevDate.has(m.id)));
 
-    return score;
+        // 2. Fallback di putaran ini: belum bertugas hari ini (boleh sama dengan tanggal sebelumnya jika terpaksa)
+        if (idx === -1) {
+            idx = pool.remaining.findIndex(m => !excludedToday.has(m.id));
+        }
+
+        // 3. Jika seluruh nama dalam putaran sudah terpakai (atau tersisa yang bentrok hari ini) → remix putaran baru
+        if (idx === -1) {
+            const prevRemainingIds = new Set(pool.remaining.map(m => m.id));
+            refill(avoidPrevDate);
+
+            // Tetap prioritaskan yang tadi ter-skip karena bentrok hari ini
+            if (prevRemainingIds.size > 0) {
+                const carryOver = pool.remaining.filter(m => prevRemainingIds.has(m.id) && !(avoidPrevDate && avoidPrevDate.has(m.id)));
+                const others = pool.remaining.filter(m => !(prevRemainingIds.has(m.id) && !(avoidPrevDate && avoidPrevDate.has(m.id))));
+                pool.remaining = carryOver.concat(others);
+            }
+
+            idx = pool.remaining.findIndex(m => !excludedToday.has(m.id) && !(avoidPrevDate && avoidPrevDate.has(m.id)));
+            if (idx === -1) {
+                idx = pool.remaining.findIndex(m => !excludedToday.has(m.id));
+            }
+        }
+
+        if (idx === -1) return null;
+        const [picked] = pool.remaining.splice(idx, 1);
+        return picked;
+    };
+
+    return pool;
 }
 
 async function generateSchedule(year, semester, onProgress) {
@@ -155,6 +208,13 @@ async function generateSchedule(year, semester, onProgress) {
         assignmentCounts[m.id] = 0;
     });
 
+    const sem1RoleCounts = {
+        Liturgos: {},
+        Kolektan: {},
+        Singer: {}
+    };
+    let hasSem1 = false;
+
     if (semester === 2) {
         try {
             const { data: sem1 } = await supabaseClient
@@ -172,9 +232,13 @@ async function generateSchedule(year, semester, onProgress) {
                     .order('service_date');
 
                 if (sem1Assignments && sem1Assignments.length > 0) {
+                    hasSem1 = true;
                     sem1Assignments.forEach(a => {
                         assignmentCounts[a.member_id] = (assignmentCounts[a.member_id] || 0) + 1;
                         lastAssignmentDate[a.member_id] = new Date(a.service_date);
+                        if (sem1RoleCounts[a.role]) {
+                            sem1RoleCounts[a.role][a.member_id] = (sem1RoleCounts[a.role][a.member_id] || 0) + 1;
+                        }
                     });
 
                     const lastDate = sem1Assignments[sem1Assignments.length - 1].service_date;
@@ -189,6 +253,22 @@ async function generateSchedule(year, semester, onProgress) {
         }
     }
 
+    // Pool round-robin per peran & gender; di-remix otomatis saat semua nama dalam pool sudah bertugas
+    const pools = {
+        Liturgos: {
+            L: createRolePool(liturgosMale, hasSem1 ? sem1RoleCounts.Liturgos : null, previousDateRoles.Liturgos),
+            P: createRolePool(liturgosFemale, hasSem1 ? sem1RoleCounts.Liturgos : null, previousDateRoles.Liturgos)
+        },
+        Singer: {
+            P: createRolePool(singerFemale, hasSem1 ? sem1RoleCounts.Singer : null, previousDateRoles.Singer),
+            L: createRolePool(singerMale, hasSem1 ? sem1RoleCounts.Singer : null, previousDateRoles.Singer)
+        },
+        Kolektan: {
+            L: createRolePool(kolektanMale, hasSem1 ? sem1RoleCounts.Kolektan : null, previousDateRoles.Kolektan),
+            P: createRolePool(kolektanFemale, hasSem1 ? sem1RoleCounts.Kolektan : null, previousDateRoles.Kolektan)
+        }
+    };
+
     for (let si = 0; si < serviceDates.length; si++) {
         const sDate = serviceDates[si];
         const dateStr = sDate.dateStr;
@@ -200,32 +280,29 @@ async function generateSchedule(year, semester, onProgress) {
 
         if (si % 3 === 0) await new Promise(r => setTimeout(r, 20));
 
-        const totalAssignments = Object.values(assignmentCounts).reduce((a, b) => a + b, 0);
+        function assignSlot(role, gender) {
+            const picked = pools[role][gender].pick(dateAssignments[dateStr], previousDateRoles[role]);
+            if (picked) {
+                assignments.push({
+                    service_date: sDate.date,
+                    service_date_str: dateStr,
+                    member_id: picked.id,
+                    member_name: picked.name,
+                    gender: picked.gender,
+                    role: role
+                });
+                dateAssignments[dateStr].add(picked.id);
+                assignmentCounts[picked.id] = (assignmentCounts[picked.id] || 0) + 1;
+                lastAssignmentDate[picked.id] = sDate.date;
+                currentDateRoles[role].add(picked.id);
+                return true;
+            }
+            return false;
+        }
 
+        // 1. Liturgos: pola L - P - P
         const litGender = sDate.liturgosGender;
-        const litEligible = liturgosCandidates
-            .filter(m => m.gender === litGender && !dateAssignments[dateStr].has(m.id))
-            .map(m => ({
-                ...m,
-                score: scoreCandidate(m, 'Liturgos', assignmentCounts, lastAssignmentDate, sDate.date, members.length, totalAssignments, dateAssignments, dateStr, previousDateRoles)
-            }))
-            .sort((a, b) => b.score - a.score);
-
-        if (litEligible.length > 0) {
-            const picked = litEligible[0];
-            assignments.push({
-                service_date: sDate.date,
-                service_date_str: dateStr,
-                member_id: picked.id,
-                member_name: picked.name,
-                gender: picked.gender,
-                role: 'Liturgos'
-            });
-            dateAssignments[dateStr].add(picked.id);
-            assignmentCounts[picked.id] = (assignmentCounts[picked.id] || 0) + 1;
-            lastAssignmentDate[picked.id] = sDate.date;
-            currentDateRoles.Liturgos.add(picked.id);
-        } else {
+        if (!assignSlot('Liturgos', litGender)) {
             warnings.push({
                 type: 'error',
                 date: dateStr,
@@ -234,99 +311,17 @@ async function generateSchedule(year, semester, onProgress) {
             });
         }
 
-        const kolEligibleM = kolektanCandidates
-            .filter(m => m.gender === 'L' && !dateAssignments[dateStr].has(m.id))
-            .map(m => ({
-                ...m,
-                score: scoreCandidate(m, 'Kolektan', assignmentCounts, lastAssignmentDate, sDate.date, members.length, totalAssignments, dateAssignments, dateStr, previousDateRoles)
-            }))
-            .sort((a, b) => b.score - a.score);
-
-        const kolEligibleF = kolektanCandidates
-            .filter(m => m.gender === 'P' && !dateAssignments[dateStr].has(m.id))
-            .map(m => ({
-                ...m,
-                score: scoreCandidate(m, 'Kolektan', assignmentCounts, lastAssignmentDate, sDate.date, members.length, totalAssignments, dateAssignments, dateStr, previousDateRoles)
-            }))
-            .sort((a, b) => b.score - a.score);
-
-        if (kolEligibleM.length > 0) {
-            const pickedM = kolEligibleM[0];
-            assignments.push({
-                service_date: sDate.date,
-                service_date_str: dateStr,
-                member_id: pickedM.id,
-                member_name: pickedM.name,
-                gender: pickedM.gender,
-                role: 'Kolektan'
-            });
-            dateAssignments[dateStr].add(pickedM.id);
-            assignmentCounts[pickedM.id] = (assignmentCounts[pickedM.id] || 0) + 1;
-            lastAssignmentDate[pickedM.id] = sDate.date;
-            currentDateRoles.Kolektan.add(pickedM.id);
-        } else {
-            warnings.push({
-                type: 'error',
-                date: dateStr,
-                role: 'Kolektan',
-                message: 'Jadwal tanggal ' + dateStr + ' belum dapat dibuat karena tidak tersedia anggota laki-laki yang memenuhi syarat sebagai Kolektan.'
-            });
+        // 2. Singer: pola P - L - P
+        const singerPattern = ['P', 'L', 'P'];
+        let singerFemaleMissing = 0;
+        let singerMaleMissing = 0;
+        for (const g of singerPattern) {
+            if (!assignSlot('Singer', g)) {
+                if (g === 'L') singerMaleMissing++;
+                else singerFemaleMissing++;
+            }
         }
-
-        if (kolEligibleF.length > 0) {
-            const pickedF = kolEligibleF[0];
-            assignments.push({
-                service_date: sDate.date,
-                service_date_str: dateStr,
-                member_id: pickedF.id,
-                member_name: pickedF.name,
-                gender: pickedF.gender,
-                role: 'Kolektan'
-            });
-            dateAssignments[dateStr].add(pickedF.id);
-            assignmentCounts[pickedF.id] = (assignmentCounts[pickedF.id] || 0) + 1;
-            lastAssignmentDate[pickedF.id] = sDate.date;
-            currentDateRoles.Kolektan.add(pickedF.id);
-        } else {
-            warnings.push({
-                type: 'error',
-                date: dateStr,
-                role: 'Kolektan',
-                message: 'Jadwal tanggal ' + dateStr + ' belum dapat dibuat karena tidak tersedia anggota perempuan yang memenuhi syarat sebagai Kolektan.'
-            });
-        }
-
-        const singEligibleM = singerCandidates
-            .filter(m => m.gender === 'L' && !dateAssignments[dateStr].has(m.id))
-            .map(m => ({
-                ...m,
-                score: scoreCandidate(m, 'Singer', assignmentCounts, lastAssignmentDate, sDate.date, members.length, totalAssignments, dateAssignments, dateStr, previousDateRoles)
-            }))
-            .sort((a, b) => b.score - a.score);
-
-        const singEligibleF = singerCandidates
-            .filter(m => m.gender === 'P' && !dateAssignments[dateStr].has(m.id))
-            .map(m => ({
-                ...m,
-                score: scoreCandidate(m, 'Singer', assignmentCounts, lastAssignmentDate, sDate.date, members.length, totalAssignments, dateAssignments, dateStr, previousDateRoles)
-            }))
-            .sort((a, b) => b.score - a.score);
-
-        if (singEligibleM.length > 0) {
-            const pickedM = singEligibleM[0];
-            assignments.push({
-                service_date: sDate.date,
-                service_date_str: dateStr,
-                member_id: pickedM.id,
-                member_name: pickedM.name,
-                gender: pickedM.gender,
-                role: 'Singer'
-            });
-            dateAssignments[dateStr].add(pickedM.id);
-            assignmentCounts[pickedM.id] = (assignmentCounts[pickedM.id] || 0) + 1;
-            lastAssignmentDate[pickedM.id] = sDate.date;
-            currentDateRoles.Singer.add(pickedM.id);
-        } else {
+        if (singerMaleMissing > 0) {
             warnings.push({
                 type: 'error',
                 date: dateStr,
@@ -334,50 +329,33 @@ async function generateSchedule(year, semester, onProgress) {
                 message: 'Jadwal tanggal ' + dateStr + ' belum dapat dibuat karena tidak tersedia anggota laki-laki yang memenuhi syarat sebagai Singer.'
             });
         }
-
-        if (singEligibleF.length >= 2) {
-            for (let f = 0; f < 2; f++) {
-                const pickedF = singEligibleF[f];
-                assignments.push({
-                    service_date: sDate.date,
-                    service_date_str: dateStr,
-                    member_id: pickedF.id,
-                    member_name: pickedF.name,
-                    gender: pickedF.gender,
-                    role: 'Singer'
-                });
-                dateAssignments[dateStr].add(pickedF.id);
-                assignmentCounts[pickedF.id] = (assignmentCounts[pickedF.id] || 0) + 1;
-                lastAssignmentDate[pickedF.id] = sDate.date;
-                currentDateRoles.Singer.add(pickedF.id);
-            }
-        } else if (singEligibleF.length === 1) {
-            const pickedF = singEligibleF[0];
-            assignments.push({
-                service_date: sDate.date,
-                service_date_str: dateStr,
-                member_id: pickedF.id,
-                member_name: pickedF.name,
-                gender: pickedF.gender,
-                role: 'Singer'
-            });
-            dateAssignments[dateStr].add(pickedF.id);
-            assignmentCounts[pickedF.id] = (assignmentCounts[pickedF.id] || 0) + 1;
-            lastAssignmentDate[pickedF.id] = sDate.date;
-            currentDateRoles.Singer.add(pickedF.id);
+        if (singerFemaleMissing === 1) {
             warnings.push({
                 type: 'error',
                 date: dateStr,
                 role: 'Singer',
                 message: 'Hanya 1 dari 2 Singer perempuan yang dapat diisi pada tanggal ' + dateStr + '.'
             });
-        } else {
+        } else if (singerFemaleMissing >= 2) {
             warnings.push({
                 type: 'error',
                 date: dateStr,
                 role: 'Singer',
                 message: 'Jadwal tanggal ' + dateStr + ' belum dapat dibuat karena tidak tersedia anggota perempuan yang memenuhi syarat sebagai Singer.'
             });
+        }
+
+        // 3. Kolektan: pola L - P
+        const kolektanPattern = ['L', 'P'];
+        for (const g of kolektanPattern) {
+            if (!assignSlot('Kolektan', g)) {
+                warnings.push({
+                    type: 'error',
+                    date: dateStr,
+                    role: 'Kolektan',
+                    message: 'Jadwal tanggal ' + dateStr + ' belum dapat dibuat karena tidak tersedia anggota ' + (g === 'L' ? 'laki-laki' : 'perempuan') + ' yang memenuhi syarat sebagai Kolektan.'
+                });
+            }
         }
 
         previousDateRoles = currentDateRoles;
