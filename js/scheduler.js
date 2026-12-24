@@ -59,6 +59,18 @@ function getAllAnnualServiceDates(year) {
     easterMonday.setDate(easter.getDate() + 1);
     addDate(easterMonday, 'Senin Paskah');
 
+    const ascension = new Date(easter);
+    ascension.setDate(easter.getDate() + 39);
+    addDate(ascension, 'Kenaikan Tuhan Yesus');
+
+    const pentecost = new Date(easter);
+    pentecost.setDate(easter.getDate() + 49);
+    addDate(pentecost, 'Hari Pentakosta');
+
+    const whitMonday = new Date(easter);
+    whitMonday.setDate(easter.getDate() + 50);
+    addDate(whitMonday, 'Ibadah Setelah Pentakosta');
+
     addDate(new Date(year, 11, 24), 'Ibadah Menjelang Natal');
     addDate(new Date(year, 11, 25), 'Hari Natal');
     addDate(new Date(year, 11, 26), 'Ibadah Setelah Natal');
@@ -121,33 +133,66 @@ function createRolePool(members, seedCounts, avoidLastIds) {
         refill(avoidLastIds);
     }
 
-    pool.pick = function (excludedToday, avoidPrevDate) {
+    pool.pick = function (excludedToday, avoidPrevSameRole, avoidPrevAnyRole, currentDate, assignmentCounts, lastAssignmentDate) {
         if (pool.all.length === 0) return null;
 
-        // 1. Prioritaskan kandidat di putaran ini yang belum bertugas hari ini & tidak di peran sama tanggal sebelumnya
-        let idx = pool.remaining.findIndex(m => !excludedToday.has(m.id) && !(avoidPrevDate && avoidPrevDate.has(m.id)));
+        function selectBestIndex(candidates) {
+            let bestIdx = -1;
+            let bestScore = Infinity;
 
-        // 2. Fallback di putaran ini: belum bertugas hari ini (boleh sama dengan tanggal sebelumnya jika terpaksa)
-        if (idx === -1) {
-            idx = pool.remaining.findIndex(m => !excludedToday.has(m.id));
+            for (let i = 0; i < candidates.length; i++) {
+                const m = candidates[i];
+                if (excludedToday.has(m.id)) continue;
+
+                // Skor lebih kecil = lebih diprioritaskan
+                let penalty = 0;
+                if (avoidPrevSameRole && avoidPrevSameRole.has(m.id)) penalty += 100000;
+                if (avoidPrevAnyRole && avoidPrevAnyRole.has(m.id)) penalty += 10000;
+
+                // Utamakan anggota dengan total tugas paling sedikit di semua peran
+                const totalCount = assignmentCounts[m.id] || 0;
+                penalty += totalCount * 100;
+
+                // Jika baru bertugas berdekatan (<= 7 hari), beri penalti tambahan
+                const lastDate = lastAssignmentDate[m.id];
+                if (lastDate && currentDate) {
+                    const daysSince = (currentDate.getTime() - lastDate.getTime()) / (1000 * 60 * 60 * 24);
+                    if (daysSince <= 7) penalty += 500;
+                    // Makin lama istirahat, makin kecil skornya
+                    penalty -= Math.min(daysSince, 60) * 0.5;
+                } else {
+                    // Belum pernah bertugas sama sekali -> prioritas tertinggi
+                    penalty -= 40;
+                }
+
+                // Tie-breaker: urutan acak dari pool.remaining (i lebih kecil sedikit lebih unggul)
+                penalty += i * 0.01;
+
+                if (penalty < bestScore) {
+                    bestScore = penalty;
+                    bestIdx = i;
+                }
+            }
+
+            return bestIdx;
         }
 
-        // 3. Jika seluruh nama dalam putaran sudah terpakai (atau tersisa yang bentrok hari ini) → remix putaran baru
+        // 1. Cari kandidat terbaik dari sisa antrean putaran ini
+        let idx = selectBestIndex(pool.remaining);
+
+        // 2. Jika putaran ini habis atau semua sisanya bentrok hari ini -> remix putaran baru
         if (idx === -1) {
             const prevRemainingIds = new Set(pool.remaining.map(m => m.id));
-            refill(avoidPrevDate);
+            refill(avoidPrevSameRole);
 
-            // Tetap prioritaskan yang tadi ter-skip karena bentrok hari ini
+            // Prioritaskan kandidat yang sempat ter-skip karena bentrok di tanggal sebelumnya
             if (prevRemainingIds.size > 0) {
-                const carryOver = pool.remaining.filter(m => prevRemainingIds.has(m.id) && !(avoidPrevDate && avoidPrevDate.has(m.id)));
-                const others = pool.remaining.filter(m => !(prevRemainingIds.has(m.id) && !(avoidPrevDate && avoidPrevDate.has(m.id))));
+                const carryOver = pool.remaining.filter(m => prevRemainingIds.has(m.id));
+                const others = pool.remaining.filter(m => !prevRemainingIds.has(m.id));
                 pool.remaining = carryOver.concat(others);
             }
 
-            idx = pool.remaining.findIndex(m => !excludedToday.has(m.id) && !(avoidPrevDate && avoidPrevDate.has(m.id)));
-            if (idx === -1) {
-                idx = pool.remaining.findIndex(m => !excludedToday.has(m.id));
-            }
+            idx = selectBestIndex(pool.remaining);
         }
 
         if (idx === -1) return null;
@@ -203,6 +248,7 @@ async function generateSchedule(year, semester, onProgress) {
     const lastAssignmentDate = {};
     const dateAssignments = {};
     let previousDateRoles = { Liturgos: new Set(), Kolektan: new Set(), Singer: new Set() };
+    let previousDateAll = new Set();
 
     members.forEach(m => {
         assignmentCounts[m.id] = 0;
@@ -245,6 +291,7 @@ async function generateSchedule(year, semester, onProgress) {
                     const lastDateAssgns = sem1Assignments.filter(a => a.service_date === lastDate);
                     lastDateAssgns.forEach(a => {
                         if (previousDateRoles[a.role]) previousDateRoles[a.role].add(a.member_id);
+                        previousDateAll.add(a.member_id);
                     });
                 }
             }
@@ -281,7 +328,14 @@ async function generateSchedule(year, semester, onProgress) {
         if (si % 3 === 0) await new Promise(r => setTimeout(r, 20));
 
         function assignSlot(role, gender) {
-            const picked = pools[role][gender].pick(dateAssignments[dateStr], previousDateRoles[role]);
+            const picked = pools[role][gender].pick(
+                dateAssignments[dateStr],
+                previousDateRoles[role],
+                previousDateAll,
+                sDate.date,
+                assignmentCounts,
+                lastAssignmentDate
+            );
             if (picked) {
                 assignments.push({
                     service_date: sDate.date,
@@ -359,6 +413,7 @@ async function generateSchedule(year, semester, onProgress) {
         }
 
         previousDateRoles = currentDateRoles;
+        previousDateAll = dateAssignments[dateStr];
     }
 
     progress(95, 'Memverifikasi jadwal...', '');
