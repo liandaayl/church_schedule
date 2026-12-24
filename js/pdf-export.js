@@ -27,7 +27,7 @@ async function exportSchedulePDF(scheduleData, year, semester) {
     const title = 'JADWAL PELAYANAN ' + churchName;
     const period = 'Bulan: ' + semesterLabel + ' ' + year;
 
-    const headers = [['No', 'Hari / Tanggal', 'Liturgos', 'Kolektan', 'Singer']];
+    const headers = [['NO', 'Hari / Tanggal', 'Liturgos', 'Kolektan', 'Singer']];
     const rows = scheduleData.map((row, index) => [
         index + 1,
         formatDateForPDF(row.service_date),
@@ -61,7 +61,7 @@ async function exportSchedulePDF(scheduleData, year, semester) {
         d.setLineWidth(0.5);
         d.line(margin, sepY, pw - margin, sepY);
 
-        // Column widths sum to 190mm (8 + 38 + 36 + 46 + 62)
+        // Column widths sum to 190mm (12 + 37 + 36 + 45 + 60)
         d.autoTable({
             head: headers,
             body: rows,
@@ -84,11 +84,11 @@ async function exportSchedulePDF(scheduleData, year, semester) {
                 valign: 'middle'
             },
             columnStyles: {
-                0: { halign: 'center', cellWidth: 8 },
-                1: { cellWidth: 38 },
+                0: { halign: 'center', cellWidth: 12 },
+                1: { cellWidth: 37 },
                 2: { cellWidth: 36 },
-                3: { cellWidth: 46 },
-                4: { cellWidth: 62 }
+                3: { cellWidth: 45 },
+                4: { cellWidth: 60 }
             },
             alternateRowStyles: { fillColor: [247, 250, 252] },
             styles: {
