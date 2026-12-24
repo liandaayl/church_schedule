@@ -67,6 +67,7 @@ async function exportSchedulePDF(scheduleData, year, semester) {
             body: rows,
             startY: sepY + 2,
             theme: 'grid',
+            rowPageBreak: 'avoid',
             headStyles: {
                 fillColor: [26, 54, 93],
                 textColor: 255,
